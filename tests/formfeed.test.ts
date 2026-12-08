@@ -182,6 +182,30 @@ describe("createCourseReaderFormFeed", () => {
     handle.destroy();
   });
 
+  it("closes the burst clip along the outer edge", () => {
+    const source = formDocument("ff-burst-corners", "<p>Burst.</p>");
+
+    const handle = createCourseReaderFormFeed(source, {
+      overrides: { tractor: { burst: 0.6 } },
+    });
+
+    /*
+     * Every corner must belong to the polygon: the closing run
+     * walks the straight outer edge, so the sprocket holes between
+     * the tear line and the outer edge survive the burst. A
+     * diagonal close would clip them away.
+     */
+    for (const strip of handle.element.querySelectorAll(".cr-formfeed-strip")) {
+      const polygon = strip.style.clipPath;
+
+      for (const corner of ["0% 0%", "100% 0%", "100% 100%", "0% 100%"]) {
+        expect(polygon).toContain(corner);
+      }
+    }
+
+    handle.destroy();
+  });
+
   it("toggles the dot-matrix treatment", () => {
     const source = formDocument("ff-print", "<p>Print.</p>");
 
@@ -616,13 +640,17 @@ describe("formFeedPresets", () => {
 
     expect(settings.variant).toBe("plain");
 
-    expect(settings.carbon.opacity).toBe(0.42);
+    expect(settings.carbon.opacity).toBe(0.34);
 
     expect(settings.carbon).not.toHaveProperty("offset");
 
     expect(settings.tractor.burst).toBe(0.55);
 
-    expect(settings.print.spread).toBe(0.25);
+    expect(settings.print.spread).toBe(0.12);
+
+    expect(settings.tone.threshold).toBe(0.72);
+
+    expect(settings.exposure.contrast).toBe(1.28);
   });
 
   it("keeps the stationery defaults separate from the scan defaults", () => {

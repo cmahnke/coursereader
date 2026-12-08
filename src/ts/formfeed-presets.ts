@@ -119,7 +119,9 @@ export const builtInFormFeedPresets: FormFeedPresetMap = {
   /**
    * Multipart carbon stationery: the tractor margins are burst off
    * raggedly and the second ply presses a mirrored impression
-   * through the sheet.
+   * through the sheet. The print stays on the light side — thin
+   * spread, a raised bitonal threshold and strong contrast keep
+   * the glyphs crisp under the carbon impression.
    */
   "endlos-carbon": {
     extends: "endlos-plain",
@@ -134,17 +136,21 @@ export const builtInFormFeedPresets: FormFeedPresetMap = {
     },
 
     print: {
-      spread: 0.25,
-      jitter: 0.4,
-      fade: 0.3,
+      spread: 0.12,
+      jitter: 0.28,
+      fade: 0.18,
     },
 
     tone: {
-      threshold: 0.68,
+      threshold: 0.72,
+    },
+
+    exposure: {
+      contrast: 1.28,
     },
 
     carbon: {
-      opacity: 0.42,
+      opacity: 0.34,
     },
   },
 };

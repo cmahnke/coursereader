@@ -307,9 +307,11 @@
 }
 
 /*
- * Sprocket margins. The holes are painted — rim shadow, faint
- * interior and an embossed highlight — because the sheet must stay
- * one opaque layer for the pre-print to blend against.
+ * Sprocket margins. The holes are painted — rim shadow, opaque
+ * paper interior and an embossed highlight — because the sheet
+ * must stay one opaque layer for the pre-print to blend against.
+ * The interior takes the full paper tone: nothing under or over
+ * the strip (rules, creases, streaks) may show inside a hole.
  */
 .cr-formfeed-strip {
   position: absolute;
@@ -341,7 +343,7 @@
   translate: -50% 0;
   background-image: radial-gradient(
     circle calc(var(--ff-hole-size) / 2) at center,
-    rgb(20 16 12 / 10%) 0 52%,
+    var(--ff-paper) 0 52%,
     rgb(20 16 12 / 42%) 64%,
     rgb(255 255 255 / 32%) 76%,
     rgb(0 0 0 / 0%) 88%
@@ -412,13 +414,17 @@
 }
 
 /*
- * Ribbon fade: thin light streaks across the web. Over the paper
- * they vanish into its sheen; over the dark print they read as the
- * passes where the ribbon ran dry.
+ * Ribbon fade: thin light streaks across the printable area. Over
+ * the paper they vanish into its sheen; over the dark print they
+ * read as the passes where the ribbon ran dry. The streaks stop at
+ * the tractor margins — the ribbon never ran there, and the
+ * sprocket holes must stay free of stray lines.
  */
 .cr-formfeed-fade {
   position: absolute;
-  inset: 0;
+  top: 0;
+  bottom: 0;
+  inset-inline: var(--ff-tractor-width);
   z-index: 6;
   overflow: hidden;
   pointer-events: none;

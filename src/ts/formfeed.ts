@@ -132,6 +132,12 @@ function createCarbonGhost(source: HTMLElement): HTMLDivElement {
  * the side that ran against the printer platen — stays straight,
  * the inner edge tears. `side` mirrors the tear for the right
  * margin.
+ *
+ * The polygon is traced as one closed loop: the tear line runs
+ * between the two inner corners and the closing run walks back
+ * along the straight outer edge. Closing the shape any other way
+ * would cut a diagonal across the strip and clip away the sprocket
+ * holes, which sit between the tear line and the outer edge.
  */
 function createBurstClip(
   random: () => number,
@@ -140,23 +146,69 @@ function createBurstClip(
 ): string {
   const reach = clamp(amount) * 42;
 
-  const points: string[] = ["0% 0%", "100% 0%"];
+  const steps = 24;
 
-  const steps = 10;
+  const points: string[] = [];
 
-  for (let index = 1; index < steps; index += 1) {
-    const y = (index / steps) * 100;
+  if (side === "left") {
+    points.push("0% 0%", "100% 0%");
 
-    const tear = 100 - reach * (0.35 + random() * 0.65);
+    for (let index = 1; index < steps; index += 1) {
+      const y = (index / steps) * 100;
 
-    points.push(
-      `${(side === "left" ? tear : 100 - tear).toFixed(2)}% ${y.toFixed(2)}%`,
-    );
+      const tear = 100 - reach * (0.35 + random() * 0.65);
+
+      points.push(`${tear.toFixed(2)}% ${y.toFixed(2)}%`);
+    }
+
+    points.push("100% 100%", "0% 100%");
+  } else {
+    points.push("0% 0%", "100% 0%", "100% 100%", "0% 100%");
+
+    for (let index = steps - 1; index > 0; index -= 1) {
+      const y = (index / steps) * 100;
+
+      const tear = reach * (0.35 + random() * 0.65);
+
+      points.push(`${tear.toFixed(2)}% ${y.toFixed(2)}%`);
+    }
   }
 
-  points.push(side === "left" ? "100% 100%" : "0% 100%");
-
   return `polygon(${points.join(", ")})`;
+}
+
+/**
+ * Smooth seeded value noise for the torn edges: a random lattice
+ * walked with smoothstep interpolation, so consecutive samples
+ * blend instead of zigzagging. Layered at several lattice sizes it
+ * gives a tear its slow wander, its fiber detail and its fine
+ * crumble — the structure plain white noise lacks.
+ */
+function createEdgeRoughness(
+  random: () => number,
+  latticeSize: number,
+): (fraction: number) => number {
+  const lattice: number[] = [];
+
+  for (let index = 0; index <= latticeSize; index += 1) {
+    lattice.push(random() * 2 - 1);
+  }
+
+  return (fraction: number): number => {
+    const position = clamp(fraction) * latticeSize;
+
+    const index = Math.floor(position);
+
+    if (index >= latticeSize) {
+      return lattice[latticeSize]!;
+    }
+
+    const offset = position - index;
+
+    const ease = offset * offset * (3 - 2 * offset);
+
+    return lattice[index]! * (1 - ease) + lattice[index + 1]! * ease;
+  };
 }
 
 /**
@@ -165,8 +217,8 @@ function createBurstClip(
  * left, so the two runs join into a single closed shape.
  *
  * `clean` traces the straight edge, `ripped` tears raggedly with
- * seeded depths, `perforated` walks shallow regular notches — the
- * rips a sheet takes when it is burst off the web.
+ * layered seeded roughness, `perforated` walks shallow regular
+ * notches — the rips a sheet takes when it is burst off the web.
  */
 function edgeRun(
   random: () => number,
@@ -191,7 +243,69 @@ function edgeRun(
     return isStart ? points : points.reverse();
   }
 
-  const steps = 28;
+  if (style === "ripped") {
+    const steps = 110;
+
+    const coarse = createEdgeRoughness(random, 12);
+    const mid = createEdgeRoughness(random, 30);
+    const fine = createEdgeRoughness(random, 90);
+
+    /*
+     * Torn fibers cluster: the tear advances in uneven steps, so
+     * the interior x positions jitter around the even grid and are
+     * normalized back onto the full 0-100 span. The depth stacks a
+     * slow wander, a mid-frequency rip and fine fiber crumble,
+     * with an occasional deep nip where the sheet gives way.
+     */
+    const weights: number[] = [];
+
+    let total = 0;
+
+    for (let index = 1; index < steps; index += 1) {
+      const weight = 0.4 + random() * 1.2;
+
+      weights.push(weight);
+
+      total += weight;
+    }
+
+    const positions: number[] = [0];
+
+    let walked = 0;
+
+    for (const weight of weights) {
+      walked += weight;
+
+      positions.push((walked / total) * 100);
+    }
+
+    positions.push(100);
+
+    for (let index = 0; index <= steps; index += 1) {
+      const position = isStart ? positions[index]! : positions[steps - index]!;
+
+      if (index === 0 || index === steps) {
+        push(position, 0);
+
+        continue;
+      }
+
+      const fraction = position / 100;
+
+      let depth =
+        6 + coarse(fraction) * 6 + mid(fraction) * 3 + fine(fraction) * 1.4;
+
+      if (random() < 0.05) {
+        depth += 4 + random() * 8;
+      }
+
+      push(position, clamp(depth, 0, 18));
+    }
+
+    return points;
+  }
+
+  const steps = 56;
 
   for (let index = 0; index <= steps; index += 1) {
     const fraction = isStart ? index / steps : 1 - index / steps;
@@ -202,11 +316,7 @@ function edgeRun(
       continue;
     }
 
-    if (style === "ripped") {
-      push(fraction * 100, random() * 12);
-    } else {
-      push(fraction * 100, (index % 2 === 0 ? 0 : 2.5) + random() * 0.6);
-    }
+    push(fraction * 100, (index % 2 === 0 ? 0 : 2.5) + random() * 0.6);
   }
 
   return points;
