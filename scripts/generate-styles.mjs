@@ -16,6 +16,11 @@ const stylesheets = [
     target: "src/ts/playground-styles.generated.ts",
     exportName: "playgroundStyles",
   },
+  {
+    source: "src/css/formfeed.css",
+    target: "src/ts/formfeed-styles.generated.ts",
+    exportName: "formFeedStyles",
+  },
 ];
 
 async function generate() {

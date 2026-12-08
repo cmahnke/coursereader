@@ -13,6 +13,13 @@ export * from "./types.js";
 export * from "./presets.js";
 export * from "./bindings.js";
 export * from "./book.js";
+export * from "./formfeed-presets.js";
+export {
+  createCourseReaderFormFeed,
+  createCourseReaderFormSheet,
+  formFeed,
+  formSheet,
+} from "./formfeed.js";
 export { createToneFilter, createToneTable } from "./filters.js";
 export * from "./page.js";
 export * from "./viewer.js";

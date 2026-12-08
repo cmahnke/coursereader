@@ -1,0 +1,444 @@
+/* ==========================================================================
+ * Continuous stationery (form feed)
+ *
+ * A fan-fold web of tractor-feed paper. The pages are one connected
+ * strip joined at micro-perforations, the margins carry sprocket
+ * holes, and the content reads as dot-matrix print. The pre-print
+ * (greenbar, ruled lines) is part of the paper, so it keeps its
+ * color while the ink itself receives the tone reduction.
+ * ========================================================================== */
+
+.cr-formfeed,
+.cr-formfeed *,
+.cr-formfeed-ply,
+.cr-formfeed-ply * {
+  box-sizing: border-box;
+}
+
+.cr-formfeed {
+  --ff-paper: rgb(247 247 247);
+  --ff-tractor-width: 44px;
+  --ff-hole-size: 12px;
+  --ff-hole-pitch: 30px;
+
+  /*
+   * The pre-print follows the pin feed: every vertical print cycle
+   * is a fraction or multiple of the sprocket hole pitch, and the
+   * print layer starts each cycle at the first hole center — holes,
+   * bands and rules share one rhythm the way real forms lock their
+   * ruling to the tractor pin pitch.
+   */
+  --ff-band: calc(var(--ff-hole-pitch) / 3);
+  --ff-print-intensity: 1;
+  --ff-texture: 0;
+  --ff-unevenness: 0;
+  --ff-fold: 0;
+  --ff-carbon-ghost: 0;
+  --ff-print-font:
+    ui-monospace, "Cascadia Mono", menlo, consolas, "Liberation Mono", monospace;
+
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+}
+
+/*
+ * Selection reads as an inversion of the paper, the same convention
+ * the scan pages use, so it survives the tone reduction.
+ */
+.cr-formfeed ::selection {
+  background: var(--ff-selection-background, #101010);
+  color: var(--ff-selection-color, #f6f6f6);
+}
+
+/*
+ * Links read as printed ink: the browser's default link colors
+ * would survive the tone reduction as mid-gray. Underline is
+ * reserved for mouseover and keyboard focus.
+ */
+.cr-formfeed a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cr-formfeed a:visited {
+  color: inherit;
+}
+
+.cr-formfeed a:hover,
+.cr-formfeed a:focus-visible {
+  color: inherit;
+  text-decoration: underline;
+}
+
+/*
+ * The second ply of multipart stationery sits flush behind the web:
+ * no edge peeks out anywhere — the stack depth reads from its soft
+ * shadow and the mirrored carbon impression inside the web. It
+ * carries no content of its own.
+ */
+.cr-formfeed-ply {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: var(--ff-carbon-opacity, 0);
+  background: var(--ff-paper);
+  filter: brightness(0.93);
+  box-shadow: 0 2px 9px rgb(0 0 0 / 14%);
+  pointer-events: none;
+  user-select: none;
+}
+
+.cr-formfeed-web {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+  background: var(--ff-paper);
+}
+
+/*
+ * Overlays of the web: paper texture, colored pre-print, the carbon
+ * impression, and the exposure falloff. All of them are part of the
+ * sheet, and all of them sit below the body so the tone reduction
+ * of the ink never touches them.
+ */
+.cr-formfeed-texture {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  opacity: var(--ff-texture);
+  mix-blend-mode: multiply;
+  background-image: var(--ff-texture-image, none);
+  background-position: var(--ff-texture-position, 0 0);
+  background-size: 260px 260px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.cr-formfeed-print {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  opacity: var(--ff-print-intensity);
+  mix-blend-mode: multiply;
+  background-position: 0 calc(var(--ff-hole-pitch) / 2);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Classic greenbar: wide bands alternating with plain paper. One
+   band cycle spans exactly one sprocket hole pitch. */
+.cr-formfeed-print[data-variant="greenbar"] {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgb(101 178 133 / 42%) 0 calc(var(--ff-band) * 2),
+    rgb(101 178 133 / 0%) calc(var(--ff-band) * 2) calc(var(--ff-band) * 3)
+  );
+}
+
+/*
+ * Grouped rules: five thin lines in a block, then a wide gap, the
+ * way line-printer forms rule their rows for handwriting. The rule
+ * spacing is a fraction of the hole pitch and the whole cycle is
+ * one pitch, so the ruling locks onto the sprocket holes.
+ */
+.cr-formfeed-print[data-variant="ruled"] {
+  --ff-rule: calc(var(--ff-hole-pitch) / 6);
+
+  background: linear-gradient(
+    to bottom,
+    rgb(70 160 110 / 52%) 0 1.5px,
+    rgb(70 160 110 / 0%) 1.5px var(--ff-rule),
+    rgb(70 160 110 / 52%) var(--ff-rule) calc(var(--ff-rule) + 1.5px),
+    rgb(70 160 110 / 0%) calc(var(--ff-rule) + 1.5px) calc(var(--ff-rule) * 2),
+    rgb(70 160 110 / 52%) calc(var(--ff-rule) * 2)
+      calc(var(--ff-rule) * 2 + 1.5px),
+    rgb(70 160 110 / 0%) calc(var(--ff-rule) * 2 + 1.5px)
+      calc(var(--ff-rule) * 3),
+    rgb(70 160 110 / 52%) calc(var(--ff-rule) * 3)
+      calc(var(--ff-rule) * 3 + 1.5px),
+    rgb(70 160 110 / 0%) calc(var(--ff-rule) * 3 + 1.5px)
+      calc(var(--ff-rule) * 4),
+    rgb(70 160 110 / 52%) calc(var(--ff-rule) * 4)
+      calc(var(--ff-rule) * 4 + 1.5px),
+    rgb(70 160 110 / 0%) calc(var(--ff-rule) * 4 + 1.5px)
+  );
+  background-size: 100% var(--ff-hole-pitch);
+  background-repeat: repeat;
+}
+
+/*
+ * The carbon impression: a mirrored, softened ghost of the content
+ * pressed through the sheet. It spans the printable area only.
+ */
+.cr-formfeed-ghost {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  padding-inline: var(--ff-tractor-width);
+  opacity: var(--ff-carbon-ghost);
+  filter: blur(1px);
+  transform: scaleX(-1);
+  color: rgb(0 0 0 / 72%);
+  pointer-events: none;
+  user-select: none;
+}
+
+/*
+ * The ghost's links are part of the impression, not interactive —
+ * solid ink, no affordances, in every state. Declared after the
+ * generic link rules so it wins the cascade.
+ */
+.cr-formfeed .cr-formfeed-ghost a,
+.cr-formfeed .cr-formfeed-ghost a:visited,
+.cr-formfeed .cr-formfeed-ghost a:hover,
+.cr-formfeed .cr-formfeed-ghost a:focus-visible,
+.cr-formfeed .cr-formfeed-ghost a:active {
+  text-decoration: none;
+}
+
+.cr-formfeed-body {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-inline: var(--ff-tractor-width);
+}
+
+/*
+ * Dot-matrix typography: the printer sets the whole web in its own
+ * monospace face with fixed tracking, regardless of the document's
+ * type. The carbon impression follows, being the same print.
+ */
+.cr-formfeed[data-print="dot"] .cr-formfeed-body,
+.cr-formfeed[data-print="dot"] .cr-formfeed-ghost {
+  font-family: var(--ff-print-font);
+  font-variant-ligatures: none;
+  letter-spacing: 0.02em;
+  word-spacing: 0.05em;
+}
+
+/*
+ * Fan-fold segments. The paper itself belongs to the web, so the
+ * segments are transparent; their zigzag light is an alternating
+ * tint scaled by the fold depth, and the crease shading grows from
+ * the perforation each segment folds at.
+ */
+.cr-formfeed-page {
+  position: relative;
+  min-width: 0;
+}
+
+.cr-formfeed-page[data-shade="down"] {
+  background: rgb(0 0 0 / calc(var(--ff-fold) * 0.045));
+}
+
+.cr-formfeed-page[data-shade="up"] {
+  background: rgb(255 255 255 / calc(var(--ff-fold) * 0.07));
+}
+
+/*
+ * Micro-perforation at the head of every joined segment. The dots
+ * run across the full web width — the tractor strips are separated
+ * from the body by the same perforation.
+ */
+.cr-formfeed-page[data-perf]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: calc(-1 * var(--ff-tractor-width));
+  right: calc(-1 * var(--ff-tractor-width));
+  height: 6px;
+  background-image: radial-gradient(
+    1.6px at 50% 50%,
+    rgb(0 0 0 / 42%) 100%,
+    rgb(0 0 0 / 0%) 100%
+  );
+  background-size: 10px 6px;
+  background-repeat: repeat-x;
+  background-position: center top;
+  pointer-events: none;
+}
+
+/* Crease shading of the zigzag fold. */
+.cr-formfeed-page[data-fold]::after {
+  content: "";
+  position: absolute;
+  inset-inline: calc(-1 * var(--ff-tractor-width));
+  pointer-events: none;
+}
+
+.cr-formfeed-page[data-fold="down"]::after {
+  top: 0;
+  height: calc(var(--ff-fold) * 16px + 2px);
+  background: linear-gradient(
+    to bottom,
+    rgb(0 0 0 / calc(var(--ff-fold) * 0.13)),
+    rgb(0 0 0 / 0%)
+  );
+}
+
+.cr-formfeed-page[data-fold="up"]::after {
+  bottom: 0;
+  height: calc(var(--ff-fold) * 12px + 2px);
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / calc(var(--ff-fold) * 0.08)),
+    rgb(0 0 0 / 0%)
+  );
+}
+
+/*
+ * Single sheet: the fold depth shades the creases the burst-off
+ * edges left. The renderer composes the gradient into the custom
+ * property — both ends when both edges are perforated, one end for
+ * a sheet torn off at the head or the tail only. A flat sheet has
+ * no zigzag, so the alternating tint never applies here.
+ */
+.cr-formfeed[data-mode="sheet"] .cr-formfeed-page::after {
+  position: absolute;
+  inset: 0;
+  background: var(--ff-sheet-crease, none);
+  pointer-events: none;
+}
+
+/*
+ * Sprocket margins. The holes are painted — rim shadow, faint
+ * interior and an embossed highlight — because the sheet must stay
+ * one opaque layer for the pre-print to blend against.
+ */
+.cr-formfeed-strip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+  width: var(--ff-tractor-width);
+  pointer-events: none;
+  user-select: none;
+}
+
+.cr-formfeed-strip[data-side="left"] {
+  left: 0;
+  border-right: 1px dashed rgb(0 0 0 / 26%);
+}
+
+.cr-formfeed-strip[data-side="right"] {
+  right: 0;
+  border-left: 1px dashed rgb(0 0 0 / 26%);
+}
+
+.cr-formfeed-strip::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: calc(var(--ff-hole-size) * 2);
+  translate: -50% 0;
+  background-image: radial-gradient(
+    circle calc(var(--ff-hole-size) / 2) at center,
+    rgb(20 16 12 / 10%) 0 52%,
+    rgb(20 16 12 / 42%) 64%,
+    rgb(255 255 255 / 32%) 76%,
+    rgb(0 0 0 / 0%) 88%
+  );
+  background-size: var(--ff-hole-pitch) var(--ff-hole-pitch);
+  background-repeat: repeat;
+}
+
+/*
+ * Perforated outer edges: the dot row of the micro-perforation the
+ * sheet was burst off at. The row spans the full web width — the
+ * tractor strips are separated from the body by the same
+ * perforation — and pairs with the shallow notches the renderer
+ * clips into the paper.
+ */
+.cr-formfeed-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  height: 6px;
+  background-image: radial-gradient(
+    1.6px at 50% 50%,
+    rgb(0 0 0 / 42%) 100%,
+    rgb(0 0 0 / 0%) 100%
+  );
+  background-size: 10px 6px;
+  background-repeat: repeat-x;
+  background-position: center top;
+  pointer-events: none;
+  user-select: none;
+}
+
+.cr-formfeed-edge[data-edge="start"] {
+  top: 0;
+}
+
+.cr-formfeed-edge[data-edge="end"] {
+  bottom: 0;
+}
+
+/*
+ * Uneven illumination across the web, driven by seeded drift the
+ * same way the scan exposure is.
+ */
+.cr-formfeed-exposure {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  opacity: var(--ff-unevenness);
+  mix-blend-mode: multiply;
+  background:
+    radial-gradient(
+      ellipse at var(--ff-unevenness-x, 44%) var(--ff-unevenness-y, 30%),
+      rgb(255 255 255 / 8%),
+      transparent 45%
+    ),
+    linear-gradient(
+      var(--ff-unevenness-angle, 96deg),
+      rgb(0 0 0 / 18%),
+      transparent 12%,
+      transparent 82%,
+      rgb(0 0 0 / 12%)
+    );
+  pointer-events: none;
+  user-select: none;
+}
+
+/*
+ * Ribbon fade: thin light streaks across the web. Over the paper
+ * they vanish into its sheen; over the dark print they read as the
+ * passes where the ribbon ran dry.
+ */
+.cr-formfeed-fade {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.cr-formfeed-fade i {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: var(--y);
+  height: var(--height);
+  background: rgb(255 255 255 / var(--opacity));
+}
+
+/* Zero-sized inline SVG shells for the tone pipeline. */
+.cr-formfeed-svg {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}

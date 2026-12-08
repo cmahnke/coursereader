@@ -1,8 +1,8 @@
 # Coursereader
 
 Coursereader is a dependency-free TypeScript library that makes live HTML
-resemble photocopies, microfilm, archival scans, photographed books, and
-degraded reproductions.
+resemble photocopies, microfilm, archival scans, photographed books, degraded
+reproductions — and continuous stationery printed by a dot-matrix printer.
 
 The effect preserves:
 
@@ -744,9 +744,10 @@ playground.destroy();
 ```
 
 Options include `title`, `subtitle`, `sampleDocument`,
-`sampleDocumentRight`, `viewerDocument` and `sections`. The viewer
-section receives one continuous document and splits it into pages
-with the book convention described above.
+`sampleDocumentRight`, `viewerDocument`, `formFeedDocument` and
+`sections`. The viewer section receives one continuous document and splits it
+into pages with the book convention described above; the stationery section
+splits its printout into fan-fold segments the same way.
 
 The rendered demo exposes its own controls: tone and artifact sliders,
 preset, seed and enhancement selects, a frame toggle and a ring-binder
@@ -771,27 +772,173 @@ download emits them as arrays and "Show in viewer" passes them
 through to the viewer's pages — and leaving the toggle or
 switching the preset collapses the sliders back to single values.
 
+## Continuous stationery
+
+`createCourseReaderFormFeed` is a second, deliberately separate media
+experience: instead of a copied sheet it renders the document as a fan-fold
+web of tractor-feed paper — continuous form paper (Endlospapier) run through
+a dot-matrix printer. There is no overlap with the scan pipeline: the web has
+its own settings type, its own preset registry, its own stylesheet and its
+own playground tab.
+
+```ts
+import { createCourseReaderFormFeed } from "@projektemacher/coursereader";
+
+const web = createCourseReaderFormFeed("#printout", {
+  preset: "endlos-greenbar",
+  seed: "ibm-5151",
+});
+
+web.update({ print: { jitter: 0.6 } });
+
+// Later:
+web.destroy();
+```
+
+The web is one connected strip of paper: segments are joined at
+micro-perforations instead of bound at a spine, the margins carry sprocket
+holes instead of page-block edges, and the zigzag of the fan-fold stack shows
+as alternating light and crease shading. The document is split into segments
+with the same break markers the book convention uses (`<hr>`,
+`data-page-break`, `break-before`/`break-after: page`), so one continuous
+printout paginates into the folded stack. Destroying the handle restores the
+original document.
+
+The printed ink receives a tone reduction — grayscale, seeded dither and
+quantized or bitonal output — thickened by `print.spread` the way an impact
+ribbon spreads, while the pre-printed paper keeps its color, the way a color
+form survives a black-ribbon print run. All of it stays live DOM: selectable
+text, working links, forms and images.
+
+The pre-print locks onto the pin feed: the greenbar bands and the grouped
+rules of the ruled variant both repeat in cycles derived from the sprocket
+hole `pitch`, and every cycle starts at the first hole center — holes, bands
+and rules share one rhythm, the way real forms rule to the tractor pin pitch.
+
+### Variants
+
+- `plain` — untouched listing paper: bold monospaced print, feed jitter and
+  ribbon fade, no pre-print.
+- `ruled` — blocks of thin green rules grouped the way line-printer forms
+  rule their rows.
+- `greenbar` — the wide alternating green bands of classic computer paper.
+
+Multipart carbon stationery is not a variant of its own: the second ply is
+authored through `carbon`. With a nonzero `carbon.opacity` a second sheet
+sits flush behind the web — no edge peeks out; its soft shadow and a
+mirrored impression of the content pressing through the paper give it away.
+
+### Tractor margins and folding
+
+`tractor` controls the sprocket-feed margins: `width` of each margin,
+`holeSize` and `pitch` of the punched holes, and `burst`, which tears the
+margins off raggedly with a seeded clip path — the outer edge, which ran
+against the platen, stays straight while the inner edge tears.
+`perforation.enabled` draws the micro-perforation joining the segments of
+the web, and `fold.depth` scales the zigzag shading. Both can be switched
+off for a web that reads as one unbroken roll.
+
+### Start and end edges
+
+`edges` styles the head and tail of the web — the edges the print starts
+and ends at. Both can be set independently:
+
+- `"clean"` (default) keeps the straight, uncut edge.
+- `"ripped"` tears the paper raggedly with a seeded clip path, like a sheet
+  ripped off the stack.
+- `"perforated"` bursts the sheet off along the micro-perforation: a row of
+  dot remnants runs along the edge and shallow notches are clipped into the
+  paper. With `fold.depth` up, the crease the tear left shades the paper.
+
+```ts
+web.update({
+  edges: { start: "perforated", end: "ripped" },
+});
+```
+
+### Stationery presets
+
+The stationery presets live in their own registry, `formFeedPresets`, and
+share no names or settings with the copy presets:
+
+| Preset            | Look                                                                |
+| ----------------- | ------------------------------------------------------------------- |
+| `endlos-plain`    | Plain listing paper, bold bitonal print, moderate feed jitter       |
+| `endlos-ruled`    | Ruled form paper with grouped green rules                           |
+| `endlos-greenbar` | Classic greenbar computer paper                                     |
+| `endlos-carbon`   | Multipart stationery: burst margins and a visible carbon impression |
+
+`formFeedPresets` is a `FormFeedPresetRegistry` and works like the scan
+preset registry: `define`, `set`, `update`, `get`, `names`, `import`,
+`export`, `fromUrl` and `resolve` with `extends` inheritance, merged over
+`defaultFormFeedSettings`. Numeric values may be authored as `[min, max]`
+ranges and resolve deterministically from the seed.
+
+### Single sheet
+
+`createCourseReaderFormSheet` styles one element as a single burst sheet —
+the mode for giving any `div` the tractor-feed look without the fan-fold web
+around it:
+
+```ts
+import { createCourseReaderFormSheet } from "@projektemacher/coursereader";
+
+const sheet = createCourseReaderFormSheet("#printout", {
+  preset: "endlos-ruled",
+  seed: "ibm-5151",
+});
+
+sheet.update({ carbon: { opacity: 0.4 } });
+
+// Later:
+sheet.destroy();
+```
+
+Nothing is paginated: the element is the sheet, its content stays exactly as
+authored, and `<hr>` markers are left alone. The edge styles apply here too —
+`"perforated"` draws the torn detach edges at the head and tail of the sheet,
+the points where it was separated from the web, and the fold depth shades
+those creases; there is no zigzag on a flat sheet. Everything else (tractor
+margins, pre-print, dot-matrix print, carbon ply, tone reduction) behaves
+exactly as on the web, and the handle exposes the same `element`, `content`,
+`settings`, `update` and `destroy` members.
+
+The playground renders the web on its own "Stationery" tab with controls for
+the preset, tractor margins, burst edges, perforations, fold depth, the edge
+style, dot-matrix print, ink spread, jitter, ribbon fade, pre-print strength,
+the carbon ply and the seed. A "Single sheet" toggle in the panel rebuilds
+the sample as one burst sheet; every slider keeps working.
+
 ## API overview
 
-| Export                                            | Purpose                                          |
-| ------------------------------------------------- | ------------------------------------------------ |
-| `createCourseReaderPage(source, options)`         | Wrap an attached element in the scan effect      |
-| `courseReader`                                    | Alias for `createCourseReaderPage`               |
-| `createCourseReaderViewer(target, options)`       | Render a responsive single-page or spread viewer |
-| `splitBook(source, options)`                      | Split a continuous document into book pages      |
-| `createPlayground(target, options)`               | Render the demo playground                       |
-| `createToneFilter(settings, seed, id)`            | Build a standalone SVG tone filter               |
-| `createToneTable(settings, sampleCount)`          | Build an SVG component-transfer table            |
-| `presets` / `PresetRegistry`                      | Manage and resolve named scan presets            |
-| `bindings` / `BindingRegistry`                    | Manage named gutter styles                       |
-| `builtInPresets`, `builtInBindings`               | Built-in definitions                             |
-| `defaultSettings`                                 | Baseline `ScanSettings`                          |
-| `ScanSettings`                                    | Complete scan and reproduction settings          |
-| `CourseReaderPageOptions`, `CourseReaderPage`     | Page options and handle                          |
-| `CourseReaderViewerOptions`, `CourseReaderViewer` | Viewer options and handle                        |
-| `ResponsiveLayout`, `GutterOptions`               | Layout and gutter configuration                  |
-| `SplitBookOptions`, `SplitBookHandle`             | Book splitting options and handle                |
-| `PlaygroundOptions`, `PlaygroundHandle`           | Playground options and handle                    |
+| Export                                                | Purpose                                          |
+| ----------------------------------------------------- | ------------------------------------------------ |
+| `createCourseReaderPage(source, options)`             | Wrap an attached element in the scan effect      |
+| `courseReader`                                        | Alias for `createCourseReaderPage`               |
+| `createCourseReaderViewer(target, options)`           | Render a responsive single-page or spread viewer |
+| `createCourseReaderFormFeed(source, options)`         | Wrap a document in the continuous stationery web |
+| `formFeed`                                            | Alias for `createCourseReaderFormFeed`           |
+| `createCourseReaderFormSheet(source, options)`        | Style one element as a single burst sheet        |
+| `formSheet`                                           | Alias for `createCourseReaderFormSheet`          |
+| `splitBook(source, options)`                          | Split a continuous document into book pages      |
+| `createPlayground(target, options)`                   | Render the demo playground                       |
+| `createToneFilter(settings, seed, id)`                | Build a standalone SVG tone filter               |
+| `createToneTable(settings, sampleCount)`              | Build an SVG component-transfer table            |
+| `presets` / `PresetRegistry`                          | Manage and resolve named scan presets            |
+| `formFeedPresets` / `FormFeedPresetRegistry`          | Manage and resolve named stationery presets      |
+| `bindings` / `BindingRegistry`                        | Manage named gutter styles                       |
+| `builtInPresets`, `builtInBindings`                   | Built-in definitions                             |
+| `builtInFormFeedPresets`                              | Built-in stationery definitions                  |
+| `defaultSettings`                                     | Baseline `ScanSettings`                          |
+| `defaultFormFeedSettings`                             | Baseline `FormFeedSettings`                      |
+| `ScanSettings`                                        | Complete scan and reproduction settings          |
+| `FormFeedSettings`                                    | Complete stationery settings                     |
+| `CourseReaderPageOptions`, `CourseReaderPage`         | Page options and handle                          |
+| `CourseReaderViewerOptions`, `CourseReaderViewer`     | Viewer options and handle                        |
+| `CourseReaderFormFeedOptions`, `CourseReaderFormFeed` | Stationery options and handle                    |
+| `ResponsiveLayout`, `GutterOptions`                   | Layout and gutter configuration                  |
+| `SplitBookOptions`, `SplitBookHandle`                 | Book splitting options and handle                |
+| `PlaygroundOptions`, `PlaygroundHandle`               | Playground options and handle                    |
 
 All public factories and types carry JSDoc with parameter, return and
 error documentation. The full reference is generated with TypeDoc and

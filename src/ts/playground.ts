@@ -7,10 +7,16 @@
  * ========================================================================== */
 
 import { bindings } from "./bindings.js";
+import {
+  createCourseReaderFormFeed,
+  createCourseReaderFormSheet,
+} from "./formfeed.js";
+import { formFeedPresets } from "./formfeed-presets.js";
 import { buildSvgFilter, createToneFilter } from "./filters.js";
 import { courseReader } from "./page.js";
 import {
   drawSampleCanvasFigures,
+  FORMFEED_DOCUMENT,
   SAMPLE_DOCUMENT,
   SAMPLE_DOCUMENT_RIGHT,
   VIEWER_BOOK,
@@ -18,11 +24,13 @@ import {
 import { installPlaygroundStyles } from "./playground-styles.js";
 import { presets } from "./presets.js";
 import type {
+  CourseReaderFormFeed,
   CourseReaderPage,
   CourseReaderPageOptions,
   CourseReaderViewer,
   DeepPartial,
   DitherMode,
+  FormFeedEdge,
   PresetDefinition,
   ResponsiveLayout,
   ScanSettings,
@@ -73,7 +81,14 @@ export interface PlaygroundOptions {
   viewerDocument?: string;
 
   /**
-   * Which sections to render. Both default to true.
+   * HTML for the continuous stationery printout. It is split into
+   * fan-fold segments at the same break markers; keep the id
+   * "formfeed-document" on the document element.
+   */
+  formFeedDocument?: string;
+
+  /**
+   * Which sections to render. All default to true.
    */
   sections?: {
     /**
@@ -85,6 +100,11 @@ export interface PlaygroundOptions {
      * Render the multi-page viewer section.
      */
     viewer?: boolean;
+
+    /**
+     * Render the continuous stationery section.
+     */
+    formfeed?: boolean;
   };
 }
 
@@ -1424,6 +1444,164 @@ const VIEWER_TOOLBAR_MARKUP = `
   >
 `;
 
+const FORMFEED_PANEL_MARKUP = `
+  <fieldset>
+    <legend>Preset</legend>
+    <select id="formfeed-preset" aria-label="Stationery preset"></select>
+    <p class="demo-hint">
+      Continuous stationery keeps its own registry: custom presets
+      registered through <code>formFeedPresets.define()</code> appear
+      here.
+    </p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Paper feed</legend>
+    <label class="demo-slider demo-toggle">
+      <span class="demo-slider-title"
+        >Single sheet
+        <button
+          class="demo-info"
+          type="button"
+          aria-label="About single sheet mode"
+          aria-expanded="false"
+        >
+          i
+        </button>
+      </span>
+      <input id="formfeed-sheet" type="checkbox" />
+      <span class="demo-popover" role="tooltip"
+        >Styles one burst sheet instead of the connected web: no
+        pagination, and the perforation becomes the torn detach edges
+        at the head and tail.</span
+      >
+    </label>
+    <label class="demo-slider demo-toggle">
+      <span class="demo-slider-title"
+        >Tractor margins
+        <button
+          class="demo-info"
+          type="button"
+          aria-label="About tractor margins"
+          aria-expanded="false"
+        >
+          i
+        </button>
+      </span>
+      <input id="formfeed-tractor" type="checkbox" checked />
+      <span class="demo-popover" role="tooltip"
+        >The sprocket-feed margins with their punched holes. Tearing
+        them off leaves a ragged burst edge.</span
+      >
+    </label>
+    <label class="demo-slider">
+      <span class="demo-slider-title">Burst edges</span>
+      <input id="formfeed-burst" type="range" min="0" max="1" step="0.01" value="0" />
+      <output id="output-ff-burst">–</output>
+    </label>
+    <label class="demo-slider demo-toggle">
+      <span class="demo-slider-title">Perforations</span>
+      <input id="formfeed-perforation" type="checkbox" checked />
+    </label>
+    <label class="demo-slider">
+      <span class="demo-slider-title">Fold depth</span>
+      <input id="formfeed-fold" type="range" min="0" max="1" step="0.01" value="0.5" />
+      <output id="output-ff-fold">–</output>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Edges</legend>
+    <select id="formfeed-edges" aria-label="Edge style">
+      <option value="clean">Clean</option>
+      <option value="ripped">Ripped paper</option>
+      <option value="perforated">Ripped perforation</option>
+    </select>
+    <p class="demo-hint">
+      Styles the head and tail of the web or sheet — the edges the
+      print starts and ends at.
+    </p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Printer</legend>
+    <label class="demo-slider demo-toggle">
+      <span class="demo-slider-title"
+        >Dot-matrix print
+        <button
+          class="demo-info"
+          type="button"
+          aria-label="About dot-matrix print"
+          aria-expanded="false"
+        >
+          i
+        </button>
+      </span>
+      <input id="formfeed-print" type="checkbox" checked />
+      <span class="demo-popover" role="tooltip"
+        >Sets the whole web in the printer's monospace face with
+        bitonal ink. The pre-print keeps its color.</span
+      >
+    </label>
+    <label class="demo-slider">
+      <span class="demo-slider-title">Ink spread</span>
+      <input id="formfeed-spread" type="range" min="0" max="1" step="0.01" value="0.2" />
+      <output id="output-ff-spread">–</output>
+    </label>
+    <label class="demo-slider">
+      <span class="demo-slider-title">Feed jitter</span>
+      <input id="formfeed-jitter" type="range" min="0" max="1" step="0.01" value="0.25" />
+      <output id="output-ff-jitter">–</output>
+    </label>
+    <label class="demo-slider">
+      <span class="demo-slider-title">Ribbon fade</span>
+      <input id="formfeed-fade" type="range" min="0" max="1" step="0.01" value="0.2" />
+      <output id="output-ff-fade">–</output>
+    </label>
+    <label class="demo-slider">
+      <span class="demo-slider-title">Pre-print strength</span>
+      <input id="formfeed-intensity" type="range" min="0" max="1" step="0.01" value="1" />
+      <output id="output-ff-intensity">–</output>
+    </label>
+  </fieldset>
+
+  <fieldset>
+    <legend>Carbon copy</legend>
+    <label class="demo-slider">
+      <span class="demo-slider-title"
+        >Second ply
+        <button
+          class="demo-info"
+          type="button"
+          aria-label="About the carbon copy"
+          aria-expanded="false"
+        >
+          i
+        </button>
+      </span>
+      <input id="formfeed-carbon" type="range" min="0" max="1" step="0.01" value="0" />
+      <output id="output-ff-carbon">–</output>
+      <span class="demo-popover" role="tooltip"
+        >Multipart stationery: a second sheet sits flush behind the
+        web and a mirrored impression presses through the paper.</span
+      >
+    </label>
+  </fieldset>
+
+  <fieldset class="demo-seed-row">
+    <legend>Seed</legend>
+    <input
+      id="formfeed-seed"
+      type="text"
+      value="endlos-1987"
+      aria-label="Stationery effect seed"
+    />
+    <button id="formfeed-seed-random" type="button">Randomize</button>
+  </fieldset>
+
+  <button id="formfeed-destroy" type="button">Destroy effect</button>
+`;
+
 function shellMarkup(options: PlaygroundOptions): string {
   const title = options.title ?? "@projektemacher/coursereader";
 
@@ -1435,26 +1613,36 @@ function shellMarkup(options: PlaygroundOptions): string {
 
   const showViewer = options.sections?.viewer !== false;
 
+  const showFormFeed = options.sections?.formfeed !== false;
+
+  const tabMarkup = (id: string, label: string, pressed: boolean): string => `
+      <button
+        id="${id}"
+        class="demo-tab"
+        type="button"
+        aria-pressed="${String(pressed)}"
+      >
+        ${label}
+      </button>
+    `;
+
+  const visibleTabs = [
+    showPlayground
+      ? tabMarkup("tab-playground", "Playground", showPlayground)
+      : "",
+    showViewer
+      ? tabMarkup("tab-viewer", "Viewer", !showPlayground && showViewer)
+      : "",
+    showFormFeed
+      ? tabMarkup("tab-formfeed", "Stationery", !showPlayground && !showViewer)
+      : "",
+  ].join("");
+
   const tabs =
-    showPlayground && showViewer
+    [showPlayground, showViewer, showFormFeed].filter(Boolean).length > 1
       ? `
         <nav class="demo-tabs" aria-label="Demo sections">
-          <button
-            id="tab-playground"
-            class="demo-tab"
-            type="button"
-            aria-pressed="true"
-          >
-            Playground
-          </button>
-          <button
-            id="tab-viewer"
-            class="demo-tab"
-            type="button"
-            aria-pressed="false"
-          >
-            Viewer
-          </button>
+          ${visibleTabs}
         </nav>
       `
       : "";
@@ -1499,6 +1687,22 @@ function shellMarkup(options: PlaygroundOptions): string {
     `
     : "";
 
+  const formFeedSection = showFormFeed
+    ? `
+      <section
+        id="section-formfeed"
+        class="demo-section${showPlayground ? " is-hidden" : ""}"
+        aria-label="Continuous stationery"
+      >
+        <aside class="demo-panel">${FORMFEED_PANEL_MARKUP}</aside>
+
+        <div class="demo-desk demo-formfeed-desk" id="formfeed-desk">
+          ${options.formFeedDocument ?? FORMFEED_DOCUMENT}
+        </div>
+      </section>
+    `
+    : "";
+
   return `
     <header class="demo-header">
       <div class="demo-header-inner">
@@ -1513,6 +1717,7 @@ function shellMarkup(options: PlaygroundOptions): string {
     <main>
       ${playgroundSection}
       ${viewerSection}
+      ${formFeedSection}
     </main>
   `;
 }
@@ -3285,26 +3490,269 @@ function initViewerControls(shared: PlaygroundShared): () => void {
 }
 
 /* ==========================================================================
+ * Stationery controls
+ * ========================================================================== */
+
+/**
+ * Wires the continuous stationery panel: one web, its own presets,
+ * no shared state with the scan pipeline.
+ */
+function initFormFeedControls(): () => void {
+  const desk = document.querySelector<HTMLDivElement>("#formfeed-desk");
+
+  const source = document.querySelector<HTMLElement>("#formfeed-document");
+
+  if (!desk || !source) {
+    return () => undefined;
+  }
+
+  const sourceElement: HTMLElement = source;
+
+  const presetSelect =
+    document.querySelector<HTMLSelectElement>("#formfeed-preset")!;
+
+  const sheetToggle =
+    document.querySelector<HTMLInputElement>("#formfeed-sheet")!;
+
+  const edgesSelect =
+    document.querySelector<HTMLSelectElement>("#formfeed-edges")!;
+
+  const tractorToggle =
+    document.querySelector<HTMLInputElement>("#formfeed-tractor")!;
+
+  const perforationToggle = document.querySelector<HTMLInputElement>(
+    "#formfeed-perforation",
+  )!;
+
+  const printToggle =
+    document.querySelector<HTMLInputElement>("#formfeed-print")!;
+
+  const burstSlider =
+    document.querySelector<HTMLInputElement>("#formfeed-burst")!;
+
+  const foldSlider =
+    document.querySelector<HTMLInputElement>("#formfeed-fold")!;
+
+  const jitterSlider =
+    document.querySelector<HTMLInputElement>("#formfeed-jitter")!;
+
+  const fadeSlider =
+    document.querySelector<HTMLInputElement>("#formfeed-fade")!;
+
+  const intensitySlider = document.querySelector<HTMLInputElement>(
+    "#formfeed-intensity",
+  )!;
+
+  const spreadSlider =
+    document.querySelector<HTMLInputElement>("#formfeed-spread")!;
+
+  const carbonSlider =
+    document.querySelector<HTMLInputElement>("#formfeed-carbon")!;
+
+  const seedInput = document.querySelector<HTMLInputElement>("#formfeed-seed")!;
+
+  const seedRandomButton = document.querySelector<HTMLButtonElement>(
+    "#formfeed-seed-random",
+  )!;
+
+  const destroyButton =
+    document.querySelector<HTMLButtonElement>("#formfeed-destroy")!;
+
+  const percent = (value: number): string =>
+    `${Math.round(clamp(value) * 100)}%`;
+
+  for (const option of formFeedPresets.names()) {
+    const element = document.createElement("option");
+
+    element.value = option;
+    element.textContent = option;
+
+    presetSelect.append(element);
+  }
+
+  let handle: CourseReaderFormFeed | null = null;
+
+  const readouts: Array<
+    [HTMLInputElement, HTMLOutputElement, (value: number) => string]
+  > = [
+    [burstSlider, document.querySelector("#output-ff-burst")!, percent],
+    [foldSlider, document.querySelector("#output-ff-fold")!, percent],
+    [spreadSlider, document.querySelector("#output-ff-spread")!, percent],
+    [jitterSlider, document.querySelector("#output-ff-jitter")!, percent],
+    [fadeSlider, document.querySelector("#output-ff-fade")!, percent],
+    [intensitySlider, document.querySelector("#output-ff-intensity")!, percent],
+    [carbonSlider, document.querySelector("#output-ff-carbon")!, percent],
+  ];
+
+  function writeReadouts(): void {
+    for (const [slider, output, format] of readouts) {
+      output.textContent = format(Number(slider.value));
+    }
+  }
+
+  function syncControls(): void {
+    if (!handle) {
+      return;
+    }
+
+    const settings = handle.settings;
+
+    tractorToggle.checked = settings.tractor.enabled;
+    perforationToggle.checked = settings.perforation.enabled;
+    printToggle.checked = settings.print.dotMatrix;
+    edgesSelect.value = settings.edges.start;
+
+    burstSlider.value = String(settings.tractor.burst);
+    foldSlider.value = String(settings.fold.depth);
+    spreadSlider.value = String(settings.print.spread);
+    jitterSlider.value = String(settings.print.jitter);
+    fadeSlider.value = String(settings.print.fade);
+    intensitySlider.value = String(settings.print.intensity);
+    carbonSlider.value = String(settings.carbon.opacity);
+
+    writeReadouts();
+  }
+
+  function build(): void {
+    handle?.destroy();
+
+    const options = {
+      preset: presetSelect.value,
+      seed: seedInput.value.trim() || presetSelect.value,
+    };
+
+    handle = sheetToggle.checked
+      ? createCourseReaderFormSheet(sourceElement, options)
+      : createCourseReaderFormFeed(sourceElement, options);
+
+    destroyButton.textContent = "Destroy effect";
+
+    syncControls();
+  }
+
+  function update(
+    overrides: Parameters<CourseReaderFormFeed["update"]>[0],
+  ): void {
+    if (handle) {
+      handle.update(overrides);
+    }
+  }
+
+  presetSelect.addEventListener("change", () => build());
+
+  sheetToggle.addEventListener("change", () => build());
+
+  edgesSelect.addEventListener("change", () => {
+    const edge = edgesSelect.value as FormFeedEdge;
+
+    update({ edges: { start: edge, end: edge } });
+  });
+
+  seedInput.addEventListener("change", () => build());
+
+  seedRandomButton.addEventListener("click", () => {
+    seedInput.value = Math.random().toString(36).slice(2, 10);
+
+    build();
+  });
+
+  tractorToggle.addEventListener("change", () => {
+    update({ tractor: { enabled: tractorToggle.checked } });
+  });
+
+  perforationToggle.addEventListener("change", () => {
+    update({ perforation: { enabled: perforationToggle.checked } });
+  });
+
+  printToggle.addEventListener("change", () => {
+    update({ print: { dotMatrix: printToggle.checked } });
+  });
+
+  burstSlider.addEventListener("input", () => {
+    update({ tractor: { burst: Number(burstSlider.value) } });
+
+    writeReadouts();
+  });
+
+  foldSlider.addEventListener("input", () => {
+    update({ fold: { depth: Number(foldSlider.value) } });
+
+    writeReadouts();
+  });
+
+  spreadSlider.addEventListener("input", () => {
+    update({ print: { spread: Number(spreadSlider.value) } });
+
+    writeReadouts();
+  });
+
+  jitterSlider.addEventListener("input", () => {
+    update({ print: { jitter: Number(jitterSlider.value) } });
+
+    writeReadouts();
+  });
+
+  fadeSlider.addEventListener("input", () => {
+    update({ print: { fade: Number(fadeSlider.value) } });
+
+    writeReadouts();
+  });
+
+  intensitySlider.addEventListener("input", () => {
+    update({ print: { intensity: Number(intensitySlider.value) } });
+
+    writeReadouts();
+  });
+
+  carbonSlider.addEventListener("input", () => {
+    update({ carbon: { opacity: Number(carbonSlider.value) } });
+
+    writeReadouts();
+  });
+
+  destroyButton.addEventListener("click", () => {
+    if (handle) {
+      handle.destroy();
+
+      handle = null;
+
+      destroyButton.textContent = "Re-create effect";
+    } else {
+      build();
+    }
+  });
+
+  build();
+
+  return () => {
+    handle?.destroy();
+
+    handle = null;
+  };
+}
+
+/* ==========================================================================
  * Public factory
  * ========================================================================== */
 
 /**
  * Renders the self-contained playground UI into a host element.
  *
- * The playground includes header tabs, a control panel, sample sheets
- * and a multi-page viewer. It registers its demo preset and binding
- * in the global registries on first use.
+ * The playground includes header tabs, a control panel, sample
+ * sheets, a multi-page viewer and the continuous stationery web. It
+ * registers its demo preset and binding in the global registries on
+ * first use.
  *
  * @param target - Host element or selector that receives the playground.
  * @param options - Titles, sample content and section visibility.
  * @returns A handle for removing the playground.
- * @throws {Error} When both sections are disabled.
+ * @throws {Error} When all sections are disabled.
  *
  * @example
  * ```ts
  * const playground = createPlayground("#app", {
  *   title: "Archive Scan",
- *   sections: { playground: true, viewer: true },
+ *   sections: { playground: true, viewer: true, formfeed: true },
  * });
  * ```
  */
@@ -3318,7 +3766,9 @@ export function createPlayground(
 
   const showViewer = options.sections?.viewer !== false;
 
-  if (!showPlayground && !showViewer) {
+  const showFormFeed = options.sections?.formfeed !== false;
+
+  if (!showPlayground && !showViewer && !showFormFeed) {
     throw new Error("The playground requires at least one section.");
   }
 
@@ -3360,27 +3810,38 @@ export function createPlayground(
 
   const viewerTab = shell.querySelector<HTMLButtonElement>("#tab-viewer");
 
+  const formFeedTab = shell.querySelector<HTMLButtonElement>("#tab-formfeed");
+
   const playgroundSection = shell.querySelector<HTMLElement>(
     "#section-playground",
   );
 
   const viewerSection = shell.querySelector<HTMLElement>("#section-viewer");
 
-  function selectTab(active: "playground" | "viewer"): void {
-    const isPlayground = active === "playground";
+  const formFeedSection = shell.querySelector<HTMLElement>("#section-formfeed");
 
-    playgroundSection?.classList.toggle("is-hidden", !isPlayground);
+  function selectTab(active: "playground" | "viewer" | "formfeed"): void {
+    playgroundSection?.classList.toggle("is-hidden", active !== "playground");
 
-    viewerSection?.classList.toggle("is-hidden", isPlayground);
+    viewerSection?.classList.toggle("is-hidden", active !== "viewer");
 
-    playgroundTab?.setAttribute("aria-pressed", String(isPlayground));
+    formFeedSection?.classList.toggle("is-hidden", active !== "formfeed");
 
-    viewerTab?.setAttribute("aria-pressed", String(!isPlayground));
+    playgroundTab?.setAttribute(
+      "aria-pressed",
+      String(active === "playground"),
+    );
+
+    viewerTab?.setAttribute("aria-pressed", String(active === "viewer"));
+
+    formFeedTab?.setAttribute("aria-pressed", String(active === "formfeed"));
   }
 
   playgroundTab?.addEventListener("click", () => selectTab("playground"));
 
   viewerTab?.addEventListener("click", () => selectTab("viewer"));
+
+  formFeedTab?.addEventListener("click", () => selectTab("formfeed"));
 
   const shared: PlaygroundShared = {
     viewerConfig: null,
@@ -3403,6 +3864,10 @@ export function createPlayground(
 
   if (showViewer) {
     cleanups.push(initViewerControls(shared));
+  }
+
+  if (showFormFeed) {
+    cleanups.push(initFormFeedControls());
   }
 
   let destroyed = false;

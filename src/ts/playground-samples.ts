@@ -268,6 +268,75 @@ export const VIEWER_BOOK = `
 `;
 
 /*
+ * The stationery tab receives one continuous printout and splits it
+ * into fan-fold segments at the same break markers the book
+ * convention uses. The listing keeps an id the playground relies on
+ * (#formfeed-document).
+ */
+export const FORMFEED_DOCUMENT = `
+  <article id="formfeed-document" class="demo-formfeed-doc">
+    <p class="ff-formhead">RIDGELINE LOGISTICS · DATA PROCESSING CENTER</p>
+    <h1>WEEKLY STOCK STATUS REPORT</h1>
+    <p class="ff-runhead">
+      RUN 042 · REQUESTOR W. HARTMANN · PRINTED 12/08/87 06:42 ·
+      PAGE 0001
+    </p>
+    <pre class="ff-listing">LOC  ITEM     DESCRIPTION           ON HAND  ALLOC   FREE
+---  ------  --------------------  -------  ------  ------
+A01  44-0912 BEARING SPHER ROLLER     1420     310    1110
+A01  44-0918 BEARING CYL ROLLER        860      95     765
+A02  51-2200 V-BELT A44                610     240     370
+A03  51-2244 V-BELT B90                  0       0   **OUT**
+B01  60-1004 O-RING KIT NBR              74      12      62
+B01  60-1010 O-RING KIT FKM              19       4      15
+B02  63-5521 VALVE 2/2 NC 24V           205      60     145</pre>
+    <p>
+      Carry-over from run 041: all lines printed and verified. The
+      stock-out on item 51-2244 was reported to purchasing on 12/07.
+    </p>
+
+    <hr />
+
+    <p class="ff-runhead">
+      WEEKLY STOCK STATUS REPORT · RUN 042 · PAGE 0002
+    </p>
+    <pre class="ff-listing">C01  70-3301 FILTER CARTRIDGE 10u     380     120     260
+C01  70-3309 FILTER CARTRIDGE 25u     155     155       0
+C02  71-0488 HOSE ASSY 3/8 900MM       88      30      58
+C05  73-6002 GREASE EP2 1KG            240      45     195
+D01  80-0031 WELD ELECTRODE 2.5       1120     400     720
+D03  82-1177 CUTTING DISC 125           96      96       0 ←REORDER</pre>
+    <p>
+      Counts marked REORDER fall below the weekly minimum. Transfer
+      C01 70-3309 from consignment stock before Friday.
+    </p>
+    <p>
+      Overflow from page 0001 continues in sequence. Fan-fold
+      alignment verified against the tractor pin pitch; no skew was
+      detected on this pass.
+    </p>
+
+    <hr />
+
+    <p class="ff-runhead">
+      WEEKLY STOCK STATUS REPORT · RUN 042 · PAGE 0003
+    </p>
+    <h2>EXCEPTION SUMMARY</h2>
+    <pre class="ff-listing">EXC 001  51-2244 V-BELT B90        STOCK-OUT   ACTION: PO 88-0412 RAISED
+EXC 002  70-3309 FILTER CARTRIDGE  ALLOC=OH    ACTION: COUNT REQUIRED
+EXC 003  82-1177 CUTTING DISC 125  AT MINIMUM  ACTION: REORDER LIST</pre>
+    <p>
+      Report ends. Three exceptions were logged this run, two of them
+      carried over from the overnight batch. The text remains
+      selectable while the web is printed.
+    </p>
+    <p class="ff-sign">
+      OPERATOR: J. KLEIN · SUPERVISOR: ____________________
+    </p>
+  </article>
+`;
+
+/*
  * The canvas figures are drawn at runtime with the Canvas 2D API.
  * The scan pipeline treats them like any other content, but the
  * show-through ghosts copy elements without their bitmap, so the

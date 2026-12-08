@@ -3,6 +3,7 @@
  * ========================================================================== */
 
 import type { BindingRegistry } from "./bindings.js";
+import type { FormFeedPresetRegistry } from "./formfeed-presets.js";
 import type { PresetRegistry } from "./presets.js";
 
 /**
@@ -588,6 +589,311 @@ export interface CourseReaderViewer {
 
   /**
    * Tears down the pages and media-query listeners and removes the viewer.
+   */
+  destroy(): void;
+}
+
+/* ==========================================================================
+ * Continuous stationery
+ * ========================================================================== */
+
+/**
+ * Pre-printed variant of the continuous stationery web.
+ *
+ * - `"plain"` prints nothing but the content itself.
+ * - `"ruled"` prints blocks of thin horizontal rules, grouped the
+ *   way line-printer forms rule their rows.
+ * - `"greenbar"` prints the wide alternating green bands of classic
+ *   computer paper.
+ *
+ * Multipart carbon stationery is not a variant of its own: the
+ * second ply is authored through {@link FormFeedSettings.carbon},
+ * so every variant can carry a carbon copy.
+ */
+export type FormFeedVariant = "plain" | "ruled" | "greenbar";
+
+/**
+ * Style of the web's or sheet's outer edges — the head where the
+ * print starts and the tail where it ends.
+ *
+ * - `"clean"` keeps the straight, uncut edge.
+ * - `"ripped"` tears the edge raggedly, like ripped paper.
+ * - `"perforated"` tears along the micro-perforation: a row of dot
+ *   remnants with shallow notches, as when a sheet is burst off the
+ *   web.
+ */
+export type FormFeedEdge = "clean" | "ripped" | "perforated";
+
+/**
+ * Settings for the continuous stationery experience: a fan-fold
+ * web of tractor-feed paper, printed by a dot-matrix printer.
+ *
+ * The web is one connected strip of paper — pages are joined at
+ * perforations instead of bound at a spine, and the margins carry
+ * sprocket holes instead of page-block edges. Nothing here reads
+ * `ScanSettings`: the reproduction pipeline of the copy modes does
+ * not apply.
+ */
+export interface FormFeedSettings {
+  /**
+   * Which pre-print the paper carries.
+   */
+  variant: FormFeedVariant;
+
+  paper: {
+    /**
+     * Paper luminance from 0 to 1.
+     */
+    tone: number;
+
+    /**
+     * Subtle visual paper texture from 0 to 1.
+     */
+    texture: number;
+  };
+
+  tractor: {
+    /**
+     * Whether the sprocket-feed margins are present.
+     */
+    enabled: boolean;
+
+    /**
+     * Width of each tractor margin in pixels.
+     */
+    width: number;
+
+    /**
+     * Diameter of the sprocket holes in pixels.
+     */
+    holeSize: number;
+
+    /**
+     * Distance between the sprocket hole centers in pixels.
+     */
+    pitch: number;
+
+    /**
+     * Torn margin edges from 0 to 1, as when the strips have been
+     * burst off raggedly.
+     */
+    burst: number;
+  };
+
+  perforation: {
+    /**
+     * Whether the segments of the web are joined at
+     * micro-perforations. Web mode only: the outer edges are
+     * styled through {@link FormFeedSettings.edges}.
+     */
+    enabled: boolean;
+  };
+
+  edges: {
+    /**
+     * Style of the web's or sheet's head — the edge the print
+     * starts at.
+     */
+    start: FormFeedEdge;
+
+    /**
+     * Style of the web's or sheet's tail — the edge the print
+     * ends at.
+     */
+    end: FormFeedEdge;
+  };
+
+  print: {
+    /**
+     * Set the web's type in a printer face (monospace) instead of
+     * the document's own font.
+     */
+    dotMatrix: boolean;
+
+    /**
+     * Convert the printed ink to grayscale before tone treatment.
+     * The pre-print keeps its color.
+     */
+    grayscale: boolean;
+
+    /**
+     * Spread of the printed marks from 0 to 1, thickening the ink
+     * the way an impact ribbon does.
+     */
+    spread: number;
+
+    /**
+     * Strength of the horizontal print jitter from 0 to 1, as when
+     * the paper feed slips slightly between passes.
+     */
+    jitter: number;
+
+    /**
+     * Ribbon fade from 0 to 1: uneven ink along the print passes.
+     */
+    fade: number;
+
+    /**
+     * Strength of the colored pre-print from 0 to 1.
+     */
+    intensity: number;
+  };
+
+  tone: {
+    /**
+     * Tone reduction applied to the printed ink.
+     */
+    mode: ToneMode;
+
+    /**
+     * Number of gray levels from 2 to 256 in quantized mode.
+     */
+    levels: number;
+
+    /**
+     * Bitonal threshold from 0 to 1. Higher values produce more black.
+     */
+    threshold: number;
+
+    /**
+     * Dither pattern applied before tone reduction.
+     */
+    dither: DitherMode;
+
+    /**
+     * Dither strength from 0 to 1.
+     */
+    ditherAmount: number;
+  };
+
+  exposure: {
+    /**
+     * Overall brightness multiplier. 1 leaves the image unchanged.
+     */
+    brightness: number;
+
+    /**
+     * Contrast multiplier. 1 leaves the image unchanged.
+     */
+    contrast: number;
+
+    /**
+     * Uneven illumination across the web from 0 to 1.
+     */
+    unevenness: number;
+  };
+
+  fold: {
+    /**
+     * Fan-fold zigzag shading from 0 to 1. The creases at the
+     * perforations and the alternating light of the stacked
+     * folds scale with this value. On a single sheet it shades
+     * the creases at the head and tail edges.
+     */
+    depth: number;
+  };
+
+  carbon: {
+    /**
+     * Visibility of the carbon copy impression from 0 to 1.
+     * 0 hides the second ply entirely.
+     */
+    opacity: number;
+  };
+
+  selection: {
+    /**
+     * Highlight color of selected text, or `"auto"` to derive it
+     * from the paper tone.
+     */
+    background: "auto" | string;
+
+    /**
+     * Color of selected text, or `"auto"` to take the paper tone.
+     */
+    color: "auto" | string;
+  };
+}
+
+/**
+ * Continuous stationery settings as they may be authored in presets
+ * and overrides: every numeric value is either a number or a
+ * {@link NumericRange}.
+ */
+export type FormFeedSettingsWithRanges = Rangeable<FormFeedSettings>;
+
+/**
+ * Partial settings stored in a continuous stationery preset.
+ *
+ * A preset may inherit from another preset through `extends`.
+ * Numeric values may be authored as {@link NumericRange}s.
+ */
+export type FormFeedPresetDefinition =
+  DeepPartial<FormFeedSettingsWithRanges> & {
+    extends?: string;
+  };
+
+/**
+ * Mapping of continuous stationery preset names to definitions.
+ */
+export type FormFeedPresetMap = Record<string, FormFeedPresetDefinition>;
+
+/**
+ * Options for wrapping a document in the continuous stationery
+ * experience.
+ */
+export interface CourseReaderFormFeedOptions {
+  /**
+   * Name of the preset to resolve. Defaults to `"endlos-plain"`.
+   */
+  preset?: string;
+
+  /**
+   * Settings merged over the resolved preset. Numeric values may
+   * be authored as {@link NumericRange}s.
+   */
+  overrides?: DeepPartial<FormFeedSettingsWithRanges>;
+
+  /**
+   * Seed for deterministic jitter, burst edges, texture and
+   * dither noise.
+   */
+  seed?: string | number;
+
+  /**
+   * Custom preset registry. Defaults to the global
+   * `formFeedPresets`.
+   */
+  registry?: FormFeedPresetRegistry;
+}
+
+/**
+ * Handle returned by `createCourseReaderFormFeed`.
+ */
+export interface CourseReaderFormFeed {
+  /**
+   * Wrapper element inserted into the document.
+   */
+  readonly element: HTMLDivElement;
+
+  /**
+   * Original source element, now the first page of the web.
+   */
+  readonly content: HTMLElement;
+
+  /**
+   * Resolved settings currently applied to the web.
+   */
+  readonly settings: FormFeedSettings;
+
+  /**
+   * Merges overrides into the current settings and re-renders.
+   * Numeric values may be authored as {@link NumericRange}s.
+   */
+  update(overrides: DeepPartial<FormFeedSettingsWithRanges>): void;
+
+  /**
+   * Removes the wrapper and restores the original document.
    */
   destroy(): void;
 }
